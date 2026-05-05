@@ -1,0 +1,30 @@
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+// Custom build directory (Flutter default optimization)
+val newBuildDir: Directory =
+    rootProject.layout.buildDirectory
+        .dir("../../build")
+        .get()
+
+rootProject.layout.buildDirectory.value(newBuildDir)
+
+// Ensure each subproject uses the new build directory
+subprojects {
+    val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
+    project.layout.buildDirectory.value(newSubprojectBuildDir)
+}
+
+// Make sure :app is evaluated first
+subprojects {
+    project.evaluationDependsOn(":app")
+}
+
+// Clean task
+tasks.register<Delete>("clean") {
+    delete(rootProject.layout.buildDirectory)
+}

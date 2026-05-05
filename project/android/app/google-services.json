@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "217254816912",
+    "project_id": "smart-meeting-app-7dca2",
+    "storage_bucket": "smart-meeting-app-7dca2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:217254816912:android:2363eea574ccb154e7bc15",
+        "android_client_info": {
+          "package_name": "com.example.project"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDShTXnXFn8S9_qacD2JmTjhD-dOt2cdnw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,113 +1,147 @@
-// import 'package:agora_rtc_engine/agora_rtc_engine.dart'; // video call engine
-// import 'package:flutter/material.dart'; // flutter ui
-// import 'package:permission_handler/permission_handler.dart'; // handles permission of video and audio
+import 'package:agora_rtc_engine/agora_rtc_engine.dart';
+import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 
-// class VideoCallScreen extends StatefulWidget {
-//   const VideoCallScreen({super.key});
+class VideoCallScreen extends StatefulWidget {
+  const VideoCallScreen({super.key});
 
-//   @override
-//   State<VideoCallScreen> createState() => _VideoCallScreenState();
-// }
+  @override
+  State<VideoCallScreen> createState() => _VideoCallScreenState();
+}
 
-// class _VideoCallScreenState extends State<VideoCallScreen> {
-//   RtcEngine? engine; // this var control camera , audio , connect to agora server
+class _VideoCallScreenState extends State<VideoCallScreen> {
+  RtcEngine? _engine;
 
-//   final String appId = "269a68420a8449a2a107dec4e060bdb4"; //app id of agora
-//   final String channelName = "test"; // room name 
-//   final String token = ""; //token (for testing )
+  final String appId = "269a68420a8449a2a107dec4e060bdb4";
+  final String channelName = "test";
+  final String token = "";
 
-//   bool loading = true;
-//   bool joined = false;
+  bool _isJoined = false;
+  bool _isLoading = true;
 
-//   @override
-//   void initState() {
-//     super.initState();
+  bool _disposed = false;
 
-//     WidgetsBinding.instance.addPostFrameCallback((_) {
-//       initAgora();
-//     }); // wait untill UI frame is built 
-//   }
+  @override
+  void initState() {
+    super.initState();
+    _initAgora();
+  }
 
-// Future<void> initAgora() async {
-//   try {
-//     await [Permission.microphone, Permission.camera].request(); // permission to enable microphone and camera
+  Future<void> _initAgora() async {
+    try {
+      await [Permission.camera, Permission.microphone].request();
 
-//     final engine = createAgoraRtcEngine(); //create video call engine 
+      final engine = createAgoraRtcEngine();
 
-//     await engine.initialize(
-//       RtcEngineContext(appId: appId),
-//     ); // connect app to agora
+      await engine.initialize(
+        RtcEngineContext(appId: appId),
+      );
 
-//     await engine.enableVideo(); // enable videp
+      await engine.enableVideo();
 
-//     // give Android time to stabilize UI thread
-//     await Future.delayed(const Duration(milliseconds: 800));
+      // SAFE event handling
+      engine.registerEventHandler(
+        RtcEngineEventHandler(
+          onJoinChannelSuccess: (connection, elapsed) {
+            if (_disposed) return;
+            if (!mounted) return;
 
-//     setState(() {
-//       this.engine = engine;
-//     }); // UI knows engine is ready 
+            setState(() {
+              _isJoined = true;
+            });
+          },
+        ),
+      );
 
-//     // DO NOT block UI thread
-//     Future.microtask(() async {
-//       await engine.startPreview(); // run camera
+      await engine.startPreview();
 
-//       await engine.joinChannel(
-//         token: token,
-//         channelId: channelName,
-//         uid: 0,
-//         options: const ChannelMediaOptions(),
-//       ); // shows camera screen is on
-//     });
+      // IMPORTANT: assign BEFORE joinChannel (prevents race condition)
+      _engine = engine;
 
-//   } catch (e) {
-//     debugPrint("Agora error: $e");
-//   }
-// }
+      await engine.joinChannel(
+        token: token,
+        channelId: channelName,
+        uid: 0,
+        options: const ChannelMediaOptions(
+          publishCameraTrack: true,
+          publishMicrophoneTrack: true,
+          autoSubscribeAudio: true,
+          autoSubscribeVideo: true,
+        ),
+      );
 
-//   @override
-//   void dispose() {
-//     engine?.leaveChannel();
-//     engine?.release();
-//     super.dispose();
-//   } // after ending 
+      if (!mounted) return;
 
-//   @override
-//   Widget build(BuildContext context) {
-//     if (loading || engine == null) {
-//       return const Scaffold(
-//         body: Center(child: CircularProgressIndicator()),
-//       );
-//     }
+      setState(() {
+        _isLoading = false;
+      });
+    } catch (e) {
+      debugPrint("Agora init error: $e");
+    }
+  }
 
-//     return Scaffold(
-//       appBar: AppBar(title: const Text("Video Call")),
-//       body: Stack(
-//         children: [
-//           AgoraVideoView(
-//             controller: VideoViewController(
-//               rtcEngine: engine!,
-//               canvas: const VideoCanvas(uid: 0),
-//             ),
-//           ),
+  Future<void> _leaveCall() async {
+    try {
+      await _engine?.leaveChannel();
+      await _engine?.release();
+    } catch (e) {
+      debugPrint("Leave call error: $e");
+    }
 
-//           Positioned(
-//             bottom: 30,
-//             left: 0,
-//             right: 0,
-//             child: Center(
-//               child: ElevatedButton(
-//                 onPressed: () {
-//                   Navigator.pop(context);
-//                 },
-//                 style: ElevatedButton.styleFrom(
-//                   backgroundColor: Colors.red,
-//                 ),
-//                 child: const Text("End Call"),
-//               ),
-//             ),
-//           ),
-//         ],
-//       ),
-//     );
-//   }
-// }
+    if (mounted) {
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+
+    _engine?.leaveChannel();
+    _engine?.release();
+
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading || _engine == null) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isJoined ? "In Call" : "Connecting..."),
+        backgroundColor: Colors.blue,
+      ),
+
+      body: Stack(
+        children: [
+          AgoraVideoView(
+            controller: VideoViewController(
+              rtcEngine: _engine!,
+              canvas: const VideoCanvas(uid: 0),
+            ),
+          ),
+
+          Positioned(
+            bottom: 40,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: ElevatedButton(
+                onPressed: _leaveCall,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red,
+                ),
+                child: const Text("End Call"),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
